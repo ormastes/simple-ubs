@@ -1,0 +1,60 @@
+# UBS Units — Money & nominal IDs
+#
+# Design target (see doc/architecture): Money is a *unit type* and wrong-currency
+# arithmetic is a COMPILE error via Simple's `unit`/`newunit` system. This scaffold
+# implements the runtime-checked equivalent: cross-currency ops return MoneyResult.ok
+# = false so no silent coercion ever happens, and currencies are nominal (text codes).
+#
+# `newunit` gives ABI-transparent nominal IDs so an AccountId can never be passed
+# where a TenantId is expected without an explicit cast.
+
+newunit AccountId: i64 as acct
+newunit TenantId: i64 as tnt
+newunit EntityId: i64 as ent
+
+# A monetary amount held in minor units (cents, satang, won has no minor unit -> 0 scale).
+# `currency` is a nominal ISO-4217-style code; mixing codes is rejected, never coerced.
+struct Money:
+    val currency: text
+    val minor: i64
+
+# Result of a checked money operation. `ok == false` means the operation was
+# rejected (e.g. currency mismatch) and `value` is meaningless.
+struct MoneyResult:
+    val ok: bool
+    val value: Money
+    val error: text
+
+fn money(currency: text, minor: i64) -> Money:
+    return Money { currency: currency, minor: minor }
+
+fn zero(currency: text) -> Money:
+    return Money { currency: currency, minor: 0 }
+
+fn money_ok(value: Money) -> MoneyResult:
+    return MoneyResult { ok: true, value: value, error: "" }
+
+fn money_err(reference: Money, error: text) -> MoneyResult:
+    return MoneyResult { ok: false, value: reference, error: error }
+
+# Add two amounts. Same currency -> sum; different currency -> rejected.
+fn money_add(a: Money, b: Money) -> MoneyResult:
+    if a.currency != b.currency:
+        return money_err(a, "currency mismatch: " + a.currency + " + " + b.currency)
+    return money_ok(Money { currency: a.currency, minor: a.minor + b.minor })
+
+# Subtract b from a. Same currency only.
+fn money_sub(a: Money, b: Money) -> MoneyResult:
+    if a.currency != b.currency:
+        return money_err(a, "currency mismatch: " + a.currency + " - " + b.currency)
+    return money_ok(Money { currency: a.currency, minor: a.minor - b.minor })
+
+# Negate an amount (used to express the credit side of a journal line).
+fn money_neg(a: Money) -> Money:
+    return Money { currency: a.currency, minor: 0 - a.minor }
+
+fn money_eq(a: Money, b: Money) -> bool:
+    return a.currency == b.currency and a.minor == b.minor
+
+fn is_zero(a: Money) -> bool:
+    return a.minor == 0

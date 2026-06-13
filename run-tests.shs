@@ -1,0 +1,17 @@
+#!/bin/sh
+# Run the UBS spec suite from the project root.
+# Sets the bootstrap seed driver (the installed `simple` is self-hosted stage4
+# and won't re-spawn itself as the test runner) and invokes the test runner.
+set -eu
+
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+SIMPLE_REPO="${SIMPLE_REPO:-/home/ormastes/dev/pub/simple}"
+SEED="${SIMPLE_BOOTSTRAP_DRIVER:-${SIMPLE_REPO}/bin/release/x86_64-unknown-linux-gnu/simple_seed}"
+
+if [ ! -e "${ROOT}/src/lib" ]; then
+  echo "run-tests: src/lib std link missing — run 'sh scripts/setup.shs' first" >&2
+  exit 1
+fi
+
+cd "${ROOT}"
+SIMPLE_BOOTSTRAP_DRIVER="${SEED}" exec ./bin/simple test "${1:-test/}"

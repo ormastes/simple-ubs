@@ -1,0 +1,48 @@
+#!/bin/sh
+# UBS project setup — links the locally-installed Simple toolchain into the
+# standalone repo so `simple test test/` resolves both `std.*` and project
+# modules from the project root.
+#
+# Usage:  sh scripts/setup.shs [--simple-repo PATH]
+#
+# It creates two environment-local symlinks (gitignored, not committed):
+#   bin/simple   -> the built release binary
+#   src/lib      -> the toolchain's std library (resolves `use std.*`)
+# and initializes the .spipe/spipe submodule.
+set -eu
+
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+SIMPLE_REPO="${SIMPLE_REPO:-/home/ormastes/dev/pub/simple}"
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --simple-repo) SIMPLE_REPO="$2"; shift 2 ;;
+    *) echo "unknown arg: $1" >&2; exit 2 ;;
+  esac
+done
+
+TRIPLE="x86_64-unknown-linux-gnu"
+SIMPLE_BIN="${SIMPLE_REPO}/bin/release/${TRIPLE}/simple"
+STD_LIB="${SIMPLE_REPO}/src/lib"
+
+if [ ! -x "${SIMPLE_BIN}" ]; then
+  echo "setup: simple binary not found at ${SIMPLE_BIN}" >&2
+  echo "       point at your Simple checkout with --simple-repo PATH" >&2
+  exit 1
+fi
+
+ln -sfn "${SIMPLE_BIN}" "${ROOT}/bin/simple"
+ln -sfn "${STD_LIB}" "${ROOT}/src/lib"
+
+# Also install on PATH for convenience (best-effort).
+if [ -d "${HOME}/.local/bin" ]; then
+  ln -sfn "${SIMPLE_BIN}" "${HOME}/.local/bin/simple"
+fi
+
+# Bring in the spipe submodule if not present.
+if [ ! -e "${ROOT}/.spipe/spipe/README.md" ]; then
+  git -C "${ROOT}" submodule update --init --recursive -- .spipe/spipe || true
+fi
+
+echo "setup: linked bin/simple, src/lib (std), and .spipe/spipe"
+echo "setup: run tests with  sh run-tests.shs"

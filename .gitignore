@@ -1,0 +1,15 @@
+# Environment-local toolchain links (recreated by scripts/setup.shs)
+/bin/simple
+/src/lib
+
+# Build / cache artifacts
+.simple/
+*.smf
+build/
+
+# Auto-generated spec docs (regenerated on every test run)
+/doc/06_spec/
+
+# Lean build artifacts
+.lake/
+*.olean
